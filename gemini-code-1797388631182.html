@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Botani Lens — Identifikasi & Kesehatan Tanaman</title>
+  <style>
+    :root {
+      --bg: #0f1412;
+      --surface: #171f1c;
+      --surface-2: #1f2a26;
+      --text: #eef5f1;
+      --muted: #9eb0a7;
+      --accent: #2ecc71;
+      --accent-soft: rgba(46, 204, 113, 0.14);
+      --warn: #f39c12;
+      --warn-soft: rgba(243, 156, 18, 0.15);
+      --bad: #e74c3c;
+      --bad-soft: rgba(231, 76, 60, 0.15);
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 20, 18, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .auth-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      flex: 1;
+      max-width: 760px;
+      justify-content: flex-end;
+    }
+
+    input, select, button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 12px;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #08130c;
+      border-color: transparent;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .lens-box {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1.5px dashed rgba(255, 255, 255, 0.2);
+      background: #090d0b;
+      min-height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .lens-box.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .lens-box img, .lens-box video {
+      max-width: 100%;
+      max-height: 380px;
+      border-radius: 10px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .viewfinder {
+      position: absolute;
+      inset: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
+    .scan-line {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      box-shadow: 0 0 14px var(--accent);
+      top: 18px;
+      display: none;
+      animation: scan 1.8s linear infinite;
+      pointer-events: none;
+    }
+
+    .scanning .scan-line { display: block; }
+
+    @keyframes scan {
+      0% { top: 22px; }
+      50% { top: calc(100% - 22px); }
+      100% { top: 22px; }
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .pill-neutral { background: rgba(255,255,255,0.09); color: var(--muted); }
+    .pill-healthy { background: var(--accent-soft); color: var(--accent); }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); }
+    .pill-bad { background: var(--bad-soft); color: var(--bad); }
+
+    .error-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bad-soft);
+      border: 1px solid rgba(231, 76, 60, 0.4);
+      color: #ffd6d1;
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+    }
+
+    .result-grid {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .info-block {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .info-block h3 {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .latin { font-style: italic; color: var(--muted); }
+
+    .catalog-box {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .catalog-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-top: 8px;
+      font-size: 0.86rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hint { font-size: 0.8rem; color: var(--muted); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>Botani Lens</span>
+    </div>
+
+    <div class="auth-bar">
+      <input id="endpointInput" type="text" placeholder="Endpoint URL API" style="min-width: 240px;" />
+      <input id="modelInput" type="text" placeholder="Model (mis. gemini-2.5-flash)" style="width: 175px;" />
+      <input id="tokenInput" type="password" placeholder="Token / Key (AQ...)" style="min-width: 190px;" />
+      <button id="toggleTokenBtn" type="button">Lihat</button>
+      <button id="saveAuthBtn" class="btn-primary" type="button">Simpan</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Kolom Kiri: Pemindai Gaya Google Lens -->
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong>Pemindai Visual Tanaman</strong>
+        <span id="connStatus" class="status-pill pill-neutral">Belum Diuji</span>
+      </div>
+
+      <div id="lensBox" class="lens-box">
+        <div id="placeholderText">
+          <p style="font-weight:600; margin-bottom:6px;">Klik pilih foto, buka kamera, atau tarik gambar ke sini</p>
+          <p class="hint">Mendukung JPG, PNG, WEBP untuk deteksi spesies & kesehatan daun/batang</p>
+        </div>
+        <img id="previewImg" class="hidden" alt="Pratinjau tanaman" />
+        <video id="cameraVideo" class="hidden" autoplay playsinline></video>
+        <div class="viewfinder"></div>
+        <div class="scan-line"></div>
+      </div>
+
+      <input id="fileInput" type="file" accept="image/*" class="hidden" />
+      <canvas id="captureCanvas" class="hidden"></canvas>
+
+      <div class="controls">
+        <button id="pickFileBtn" type="button">Pilih / Ganti Foto</button>
+        <button id="cameraBtn" type="button">Buka Kamera</button>
+        <button id="snapBtn" class="btn-primary hidden" type="button">Ambil Foto</button>
+        <button id="scanBtn" class="btn-primary" type="button" disabled>Identifikasi Sekarang</button>
+      </div>
+
+      <div id="errorBanner" class="error-banner"></div>
+
+      <!-- Katalog 10.000.000 Tanaman (Arsitektur Pencarian + Sampel) -->
+      <div class="catalog-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong>Katalog Tanaman (Target Skala: 10.000.000 Entri)</strong>
+          <span class="hint" id="catalogMeta">Mode: Sampel Lokal + Siap API Katalog</span>
+        </div>
+        <p class="hint" style="margin-top:4px;">
+          10 juta data disimpan di server/database terindeks lalu dicari per kueri agar browser tidak berat.
+        </p>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <input id="catalogSearch" type="text" placeholder="Cari nama umum / ilmiah di katalog..." style="flex:1;" />
+          <button id="catalogSearchBtn" type="button">Cari</button>
+        </div>
+        <div id="catalogList"></div>
+      </div>
+    </section>
+
+    <!-- Kolom Kanan: Hasil Analisis Terstruktur -->
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <strong>Hasil Identifikasi & Diagnostik</strong>
+        <span id="healthBadge" class="status-pill pill-neutral">Menunggu Pemindaian</span>
+      </div>
+
+      <div class="result-grid">
+        <div class="info-block">
+          <h3>1. Nama Tanaman</h3>
+          <div id="plantName" style="font-size:1.1rem; font-weight:700;">—</div>
+          <div id="scientificName" class="latin">—</div>
+          <div id="confidenceText" class="hint" style="margin-top:4px;">Kecocokan: —</div>
+          <div id="catalogMatchText" class="hint" style="margin-top:4px;">Referensi Katalog: —</div>
+        </div>
+
+        <div class="info-block">
+          <h3>2. Status Kesehatan & Penyakit</h3>
+          <div id="healthSummary">—</div>
+        </div>
+
+        <div class="info-block">
+          <h3>3. Penanganan Penyakit</h3>
+          <div id="treatmentText">—</div>
+        </div>
+
+        <div class="info-block">
+          <h3>4. Manfaat dan Penggunaan</h3>
+          <div id="benefitsText">—</div>
+        </div>
+
+        <div class="info-block">
+          <h3>5. Kekurangan dan Hal yang Perlu Diperhatikan</h3>
+          <div id="drawbacksText">—</div>
+        </div>
+
+        <div class="info-block">
+          <h3>6. Fun Fact</h3>
+          <div id="funFactText">—</div>
+        </div>
+
+        <div class="info-block">
+          <h3>7. Panduan Perawatan Singkat</h3>
+          <div id="careText">—</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Konfigurasi default — token/key AQ... dikirim lewat header (bukan ?key=AIza...)
+    const STORAGE_KEY = "botani_lens_config_v1";
+    const DEFAULT_CONFIG = {
+      endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
+      model: "gemini-2.5-flash",
+      token: ""
+    };
+
+    // Sampel awal katalog (untuk 10.000.000 data, arahkan cariKatalog() ke endpoint server/DB berpaginasi)
+    const SAMPLE_CATALOG_10M = [
+      { id: "PL-0000001", common_name: "Lidah Mertua", scientific_name: "Dracaena trifasciata", photo_url: "" },
+      { id: "PL-0000002", common_name: "Monstera Bolong", scientific_name: "Monstera deliciosa", photo_url: "" },
+      { id: "PL-0000003", common_name: "Kemangi", scientific_name: "Ocimum basilicum", photo_url: "" },
+      { id: "PL-0000004", common_name: "Sirih Gading", scientific_name: "Epipremnum aureum", photo_url: "" },
+      { id: "PL-0000005", common_name: "Cabai Rawit", scientific_name: "Capsicum frutescens", photo_url: "" }
+    ];
+
+    let currentBase64 = null;
+    let currentMimeType = "image/jpeg";
+    let cameraStream = null;
+
+    const els = {
+      endpointInput: document.getElementById("endpointInput"),
+      modelInput: document.getElementById("modelInput"),
+      tokenInput: document.getElementById("tokenInput"),
+      toggleTokenBtn: document.getElementById("toggleTokenBtn"),
+      saveAuthBtn: document.getElementById("saveAuthBtn"),
+      connStatus: document.getElementById("connStatus"),
+      lensBox: document.getElementById("lensBox"),
+      placeholderText: document.getElementById("placeholderText"),
+      previewImg: document.getElementById("previewImg"),
+      cameraVideo: document.getElementById("cameraVideo"),
+      captureCanvas: document.getElementById("captureCanvas"),
+      fileInput: document.getElementById("fileInput"),
+      pickFileBtn: document.getElementById("pickFileBtn"),
+      cameraBtn: document.getElementById("cameraBtn"),
+      snapBtn: document.getElementById("snapBtn"),
+      scanBtn: document.getElementById("scanBtn"),
+      errorBanner: document.getElementById("errorBanner"),
+      healthBadge: document.getElementById("healthBadge"),
+      plantName: document.getElementById("plantName"),
+      scientificName: document.getElementById("scientificName"),
+      confidenceText: document.getElementById("confidenceText"),
+      catalogMatchText: document.getElementById("catalogMatchText"),
+      healthSummary: document.getElementById("healthSummary"),
+      treatmentText: document.getElementById("treatmentText"),
+      benefitsText: document.getElementById("benefitsText"),
+      drawbacksText: document.getElementById("drawbacksText"),
+      funFactText: document.getElementById("funFactText"),
+      careText: document.getElementById("careText"),
+      catalogSearch: document.getElementById("catalogSearch"),
+      catalogSearchBtn: document.getElementById("catalogSearchBtn"),
+      catalogList: document.getElementById("catalogList")
+    };
+
+    function loadConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        return { ...DEFAULT_CONFIG, ...saved };
+      } catch {
+        return { ...DEFAULT_CONFIG };
+      }
+    }
+
+    function saveConfig() {
+      const cfg = {
+        endpoint: els.endpointInput.value.trim() || DEFAULT_CONFIG.endpoint,
+        model: els.modelInput.value.trim() || DEFAULT_CONFIG.model,
+        token: els.tokenInput.value.trim()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      els.connStatus.className = "status-pill pill-healthy";
+      els.connStatus.textContent = cfg.token ? "Token Tersimpan" : "Token Kosong";
+      showError("");
+    }
+
+    function showError(msg) {
+      if (!msg) {
+        els.errorBanner.style.display = "none";
+        els.errorBanner.textContent = "";
+        return;
+      }
+      els.errorBanner.style.display = "block";
+      els.errorBanner.textContent = msg;
+    }
+
+    function setHealthBadge(status) {
+      const s = (status || "").toLowerCase();
+      if (s.includes("sehat") && !s.includes("tidak") && !s.includes("kurang")) {
+        els.healthBadge.className = "status-pill pill-healthy";
+        els.healthBadge.textContent = "Sehat";
+      } else if (s.includes("sakit") || s.includes("penyakit") || s.includes("tidak sehat")) {
+        els.healthBadge.className = "status-pill pill-bad";
+        els.healthBadge.textContent = status;
+      } else if (s.includes("perhatian") || s.includes("kurang")) {
+        els.healthBadge.className = "status-pill pill-warn";
+        els.healthBadge.textContent = status;
+      } else {
+        // Saat gagal koneksi/API atau belum dipindai, tetap netral (bukan "Kurang Sehat")
+        els.healthBadge.className = "status-pill pill-neutral";
+        els.healthBadge.textContent = status || "Tidak Diketahui";
+      }
+    }
+
+    function setImageFromDataUrl(dataUrl) {
+      stopCamera();
+      els.previewImg.src = dataUrl;
+      els.previewImg.classList.remove("hidden");
+      els.placeholderText.classList.add("hidden");
+
+      const parts = dataUrl.split(",");
+      const mimeMatch = parts[0].match(/data:(.*?);base64/);
+      currentMimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      currentBase64 = parts[1] || "";
+      els.scanBtn.disabled = !currentBase64;
+      showError("");
+    }
+
+    function handleFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        showError("Pilih file gambar yang valid (JPG, PNG, WEBP).");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => setImageFromDataUrl(reader.result);
+      reader.readAsDataURL(file);
+    }
+
+    async function startCamera() {
+      try {
+        stopCamera();
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        els.cameraVideo.srcObject = cameraStream;
+        els.cameraVideo.classList.remove("hidden");
+        els.previewImg.classList.add("hidden");
+        els.placeholderText.classList.add("hidden");
+        els.snapBtn.classList.remove("hidden");
+      } catch (err) {
+        showError("Gagal mengakses kamera: " + err.message);
+      }
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      els.cameraVideo.classList.add("hidden");
+      els.snapBtn.classList.add("hidden");
+    }
+
+    function captureFromCamera() {
+      if (!cameraStream) return;
+      const w = els.cameraVideo.videoWidth || 640;
+      const h = els.cameraVideo.videoHeight || 480;
+      els.captureCanvas.width = w;
+      els.captureCanvas.height = h;
+      const ctx = els.captureCanvas.getContext("2d");
+      ctx.drawImage(els.cameraVideo, 0, 0, w, h);
+      setImageFromDataUrl(els.captureCanvas.toDataURL("image/jpeg", 0.9));
+    }
+
+    function renderCatalog(items) {
+      els.catalogList.innerHTML = "";
+      if (!items.length) {
+        els.catalogList.innerHTML = `<div class="hint" style="margin-top:8px;">Tidak ada entri cocok di sampel lokal.</div>`;
+        return;
+      }
+      items.slice(0, 5).forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "catalog-item";
+        div.innerHTML = `
+          <div>
+            <strong>${escapeHtml(item.common_name)}</strong>
+            <span class="latin">(${escapeHtml(item.scientific_name)})</span>
+          </div>
+          <span class="hint">${escapeHtml(item.id)}</span>
+        `;
+        els.catalogList.appendChild(div);
+      });
+    }
+
+    // Pencarian katalog: pakai filter sampel lokal; jika sudah punya server 10 juta data, ganti fetch ke /api/plants?q=...
+    function searchCatalog(query) {
+      const q = (query || "").trim().toLowerCase();
+      if (!q) return SAMPLE_CATALOG_10M;
+      return SAMPLE_CATALOG_10M.filter(
+        (p) =>
+          p.common_name.toLowerCase().includes(q) ||
+          p.scientific_name.toLowerCase().includes(q) ||
+          p.id.toLowerCase().includes(q)
+      );
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function analyzePlant() {
+      const cfg = loadConfig();
+      if (!cfg.token) {
+        showError("Token / Key (AQ...) masih kosong. Isi lalu klik Simpan.");
+        return;
+      }
+      if (!currentBase64) {
+        showError("Pilih atau ambil foto tanaman terlebih dahulu.");
+        return;
+      }
+
+      showError("");
+      els.lensBox.classList.add("scanning");
+      els.scanBtn.disabled = true;
+      els.connStatus.className = "status-pill pill-neutral";
+      els.connStatus.textContent = "Memindai...";
+
+      const baseUrl = cfg.endpoint.replace(/\/+$/, "");
+      const url = `${baseUrl}/${encodeURIComponent(cfg.model)}:generateContent`;
+
+      const promptText = `
+Identifikasi tanaman pada gambar dan balas HANYA dalam format JSON valid (tanpa markdown) dengan struktur:
+{
+  "nama_umum": "",
+  "nama_ilmiah": "",
+  "kecocokan_persen": 0,
+  "status_kesehatan": "Sehat | Perlu Perhatian | Terindikasi Penyakit",
+  "detail_kesehatan_dan_penyakit": "",
+  "penanganan_penyakit": "",
+  "manfaat_dan_penggunaan": "",
+  "kekurangan_dan_perhatian": "",
+  "fun_fact": "",
+  "panduan_perawatan_singkat": ""
+}
+Gunakan bahasa Indonesia yang jelas, ringkas, dan akurat.
+      `.trim();
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${cfg.token}`
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: promptText },
+                  { inline_data: { mime_type: currentMimeType, data: currentBase64 } }
+                ]
+              }
+            ],
+            generationConfig: {
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const apiMsg = data?.error?.message || `HTTP ${res.status}`;
+          throw new Error(`HTTP ${res.status}: ${apiMsg}`);
+        }
+
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const cleanedJson = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const parsed = JSON.parse(cleanedJson);
+
+        els.connStatus.className = "status-pill pill-healthy";
+        els.connStatus.textContent = "Terhubung";
+        setHealthBadge(parsed.status_kesehatan);
+
+        els.plantName.textContent = parsed.nama_umum || "Tidak Terdeteksi";
+        els.scientificName.textContent = parsed.nama_ilmiah || "—";
+        els.confidenceText.textContent = `Kecocokan: ${parsed.kecocokan_persen ?? "—"}%`;
+
+        const matched = searchCatalog(parsed.nama_umum || parsed.nama_ilmiah || "");
+        els.catalogMatchText.textContent = matched.length
+          ? `Referensi Katalog: ${matched[0].common_name} (${matched[0].id})`
+          : "Referensi Katalog: Belum ada di sampel lokal (siap cek DB 10M)";
+
+        els.healthSummary.textContent = parsed.detail_kesehatan_dan_penyakit || "—";
+        els.treatmentText.textContent = parsed.penanganan_penyakit || "—";
+        els.benefitsText.textContent = parsed.manfaat_dan_penggunaan || "—";
+        els.drawbacksText.textContent = parsed.kekurangan_dan_perhatian || "—";
+        els.funFactText.textContent = parsed.fun_fact || "—";
+        els.careText.textContent = parsed.panduan_perawatan_singkat || "—";
+      } catch (err) {
+        // Jangan ubah badge kesehatan menjadi "Kurang Sehat" saat gagal koneksi/autentikasi
+        els.connStatus.className = "status-pill pill-bad";
+        els.connStatus.textContent = "Gagal Koneksi";
+        setHealthBadge("Gagal Memindai");
+        showError(
+          `Analisis gagal dijalankan:\n${err.message}\n\n` +
+          `Jika token AQ... kamu berasal dari endpoint/gateway khusus, pastikan URL Endpoint dan format header autentikasinya sesuai dengan layanan tersebut.`
+        );
+      } finally {
+        els.lensBox.classList.remove("scanning");
+        els.scanBtn.disabled = !currentBase64;
+      }
+    }
+
+    // Inisialisasi
+    const initialCfg = loadConfig();
+    els.endpointInput.value = initialCfg.endpoint;
+    els.modelInput.value = initialCfg.model;
+    els.tokenInput.value = initialCfg.token;
+    if (initialCfg.token) {
+      els.connStatus.className = "status-pill pill-healthy";
+      els.connStatus.textContent = "Token Tersimpan";
+    }
+    renderCatalog(SAMPLE_CATALOG_10M);
+
+    // Event listeners
+    els.toggleTokenBtn.addEventListener("click", () => {
+      const isPass = els.tokenInput.type === "password";
+      els.tokenInput.type = isPass ? "text" : "password";
+      els.toggleTokenBtn.textContent = isPass ? "Sembunyi" : "Lihat";
+    });
+    els.saveAuthBtn.addEventListener("click", saveConfig);
+    els.pickFileBtn.addEventListener("click", () => els.fileInput.click());
+    els.fileInput.addEventListener("change", (e) => handleFile(e.target.files?.[0]));
+    els.cameraBtn.addEventListener("click", startCamera);
+    els.snapBtn.addEventListener("click", captureFromCamera);
+    els.scanBtn.addEventListener("click", analyzePlant);
+
+    els.lensBox.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      els.lensBox.classList.add("dragover");
+    });
+    els.lensBox.addEventListener("dragleave", () => els.lensBox.classList.remove("dragover"));
+    els.lensBox.addEventListener("drop", (e) => {
+      e.preventDefault();
+      els.lensBox.classList.remove("dragover");
+      handleFile(e.dataTransfer?.files?.[0]);
+    });
+
+    els.catalogSearchBtn.addEventListener("click", () => {
+      renderCatalog(searchCatalog(els.catalogSearch.value));
+    });
+    els.catalogSearch.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") renderCatalog(searchCatalog(els.catalogSearch.value));
+    });
+  </script>
+</body>
+</html>
